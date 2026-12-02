@@ -86,16 +86,27 @@ export async function initSession(): Promise<void> {
       void onSession(session, false);
     }, 0);
   });
+  // Se a nuvem demorar (projeto pausado, rede ruim), o jogo não fica preso em
+  // "carregando": em alguns segundos mostra o botão de entrar e segue como
+  // visitante; quando a resposta chegar, a sessão é aplicada normalmente.
+  const slow = setTimeout(() => {
+    if (useAuth.getState().status === 'loading') useAuth.getState().set({ status: 'signed-out' });
+  }, SESSION_WAIT_MS);
   try {
     const { data, error } = await sb.auth.getSession();
+    clearTimeout(slow);
     if (error) useAuth.getState().set({ error: error.message });
     cleanAuthParams();
     await onSession(data.session, fromRedirect && !!data.session);
   } catch (e) {
+    clearTimeout(slow);
     cleanAuthParams();
     useAuth.getState().set({ status: 'signed-out', error: (e as Error).message });
   }
 }
+
+/** Quanto o jogo espera a nuvem confirmar a sessão antes de mostrar o botão de entrar. */
+const SESSION_WAIT_MS = 5000;
 
 /**
  * O provedor Google está ativo no Supabase? false só quando o servidor diz que
